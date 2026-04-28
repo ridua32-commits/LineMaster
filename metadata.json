@@ -1,0 +1,6 @@
+{
+  "name": "OneLine: Path Puzzle",
+  "description": "A minimalist one-line drawing puzzle game where you connect all nodes without ever lifting your finger or backtracking.",
+  "requestFramePermissions": [],
+  "majorCapabilities": []
+}
