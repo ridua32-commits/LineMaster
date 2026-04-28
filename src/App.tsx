@@ -230,6 +230,7 @@ const GameBoard: React.FC<{
 
   const handleStart = (idx: number) => {
     if (currentNodeIdx !== null && idx !== currentNodeIdx) return;
+    vibrate(10);
     setCurrentNodeIdx(idx);
     setNodeHistory([idx]);
     setEdgeHistory([[]]);
@@ -276,6 +277,7 @@ const GameBoard: React.FC<{
           } else {
             const newEdges = [...visitedEdges, edge.id];
             setVisitedEdges(newEdges);
+            vibrate(5);
             setCurrentNodeIdx(i);
             setNodeHistory(prev => [...prev, i]);
             setEdgeHistory(prev => [...prev, visitedEdges]);
@@ -306,6 +308,7 @@ const GameBoard: React.FC<{
 
   const handleFailure = () => {
     if (errorVisible) return;
+    vibrate([30, 30, 30]);
     setErrorVisible(true);
     setIsDrawing(false);
     onError();
@@ -670,7 +673,25 @@ const GameBoard: React.FC<{
   );
 };
 
+// --- HELPERS ---
+const vibrate = (pattern: number | number[] = 10) => {
+  if (typeof window !== 'undefined' && window.navigator && window.navigator.vibrate) {
+    try {
+      window.navigator.vibrate(pattern);
+    } catch (e) {
+      // Ignore vibration errors
+    }
+  }
+};
+
 export default function App() {
+  const [loading, setLoading] = useState(true);
+  useEffect(() => {
+    // Initial loading simulation for splash screen
+    const timer = setTimeout(() => setLoading(false), 2000);
+    return () => clearTimeout(timer);
+  }, []);
+
   const [gameState, setGameState] = useState<GameState>(() => {
     const saved = localStorage.getItem('oneLine_state');
     return saved ? JSON.parse(saved) : {
@@ -684,6 +705,7 @@ export default function App() {
   });
 
   const [view, setView] = useState<'menu' | 'play' | 'levels' | 'themes' | 'your-draw'>('menu');
+  const [settingsOpen, setSettingsOpen] = useState(false);
   const [packOpen, setPackOpen] = useState(false);
   const [selectedPack, setSelectedPack] = useState(1);
   const [customLevel, setCustomLevel] = useState<Level | null>(null);
@@ -911,16 +933,65 @@ export default function App() {
 
   return (
     <div className={`h-[100dvh] w-full fixed inset-0 ${theme.bg} transition-colors duration-1000 font-sans overflow-hidden text-slate-900 select-none`}>
+      <AnimatePresence>
+        {loading && (
+          <motion.div 
+            key="splash"
+            initial={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 z-[100] bg-[#FFC500] flex flex-col items-center justify-center"
+          >
+            <motion.div 
+              animate={{ 
+                scale: [1, 1.1, 1],
+                rotate: [0, 5, -5, 0]
+              }}
+              transition={{ repeat: Infinity, duration: 2 }}
+              className="text-white text-center"
+            >
+              <h1 className="text-5xl font-black italic drop-shadow-xl mb-4">ONELINE</h1>
+              <div className="flex gap-1 justify-center">
+                {[0, 1, 2].map(i => (
+                  <motion.div 
+                    key={i}
+                    animate={{ opacity: [0.3, 1, 0.3] }}
+                    transition={{ repeat: Infinity, duration: 1, delay: i * 0.2 }}
+                    className="w-3 h-3 bg-white rounded-full"
+                  />
+                ))}
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
       <AnimatePresence mode="wait">
-        {view === 'menu' && (
-          <motion.div key="menu" initial={{ scale: 0.8, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} exit={{ scale: 1.2, opacity: 0 }} className="flex flex-col items-center justify-center h-full px-6 py-8 w-full">
-            <h1 className="text-3xl sm:text-6xl font-black text-white text-center drop-shadow-[0_6px_0_#00000044] mb-8 sm:mb-12">
+        {view === 'menu' && !loading && (
+          <motion.div key="menu" initial={{ scale: 0.8, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} exit={{ scale: 1.2, opacity: 0 }} className="flex flex-col items-center justify-center h-full px-6 py-8 w-full relative">
+            {/* Safe Area Top Spacer */}
+            {/* Settings Button */}
+            <button 
+              onClick={() => {
+                vibrate();
+                setSettingsOpen(true);
+              }}
+              className="absolute top-[max(1rem,env(safe-area-inset-top))] right-6 w-10 h-10 bg-white/20 backdrop-blur-md rounded-xl flex items-center justify-center text-white border border-white/20 active:scale-95 transition-all"
+            >
+              <Settings size={20} />
+            </button>
+            <div className="h-[env(safe-area-inset-top)] shrink-0" />
+            
+            <h1 className="text-3xl sm:text-6xl font-black text-white text-center drop-shadow-[0_6px_0_#00000044] mb-8 sm:mb-12 mt-auto">
               CAN YOU<br/><span className="text-6xl sm:text-9xl">DRAW IT?</span>
             </h1>
-      <div className="flex flex-col gap-4 sm:gap-6 w-full max-w-[280px] sm:max-w-xs">
+
+            <div className="flex flex-col gap-4 sm:gap-6 w-full max-w-[280px] sm:max-w-xs mb-auto">
               <button 
                 id="menu-start-button"
-                onClick={() => setView('play')}
+                onClick={() => {
+                  vibrate();
+                  setView('play');
+                }}
                 className="py-5 sm:py-6 px-8 rounded-[35px] sm:rounded-[40px] bg-[#FFC500] text-white border-b-8 border-[#C99B00] text-2xl sm:text-3xl font-black shadow-2xl active:translate-y-2 active:border-b-0 transition-all flex items-center justify-center gap-3"
               >
                 <Play size={28} fill="currentColor" /> START
@@ -928,6 +999,7 @@ export default function App() {
               <button 
                 id="menu-name-button"
                 onClick={() => {
+                  vibrate();
                   setView('your-draw');
                   setPrompt('');
                 }}
@@ -936,7 +1008,10 @@ export default function App() {
                 <Sparkles size={28} /> MAGIC DRAW
               </button>
               <button 
-                onClick={() => setView('levels')}
+                onClick={() => {
+                  vibrate();
+                  setView('levels');
+                }}
                 className="py-4 px-8 rounded-[25px] sm:rounded-[30px] bg-[#1CB0F6] text-white border-b-6 sm:border-b-8 border-[#168ECA] text-lg sm:text-xl font-black shadow-xl active:translate-y-2 active:border-b-0 transition-all flex items-center justify-center gap-3"
               >
                 LEVELS
@@ -1441,6 +1516,61 @@ export default function App() {
                 Back to Title
               </button>
             </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* Global Modal Overlay (for Settings) */}
+      <AnimatePresence>
+        {settingsOpen && (
+          <motion.div 
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 z-[150] flex items-center justify-center p-6 bg-black/60 backdrop-blur-sm"
+            onClick={(e) => e.target === e.currentTarget && setSettingsOpen(false)}
+          >
+            <motion.div 
+              initial={{ scale: 0.9, opacity: 0 }}
+              animate={{ scale: 1, opacity: 1 }}
+              exit={{ scale: 0.9, opacity: 0 }}
+              className="bg-white rounded-[40px] w-full max-w-sm flex flex-col p-8 border-t-8 border-blue-500 shadow-2xl"
+            >
+              <h2 className="text-3xl font-black text-slate-800 uppercase italic mb-6">Settings</h2>
+              
+              <div className="space-y-4 mb-8">
+                <div className="flex items-center justify-between p-4 bg-slate-50 rounded-2xl">
+                  <span className="font-bold text-slate-600">Sound Effects</span>
+                  <div className="w-12 h-6 bg-green-500 rounded-full relative p-1 transition-all">
+                    <div className="w-4 h-4 bg-white rounded-full ml-auto" />
+                  </div>
+                </div>
+                <div className="flex items-center justify-between p-4 bg-slate-50 rounded-2xl">
+                  <span className="font-bold text-slate-600">Haptics</span>
+                  <div className="w-12 h-6 bg-green-500 rounded-full relative p-1 transition-all">
+                    <div className="w-4 h-4 bg-white rounded-full ml-auto" />
+                  </div>
+                </div>
+              </div>
+
+              <div className="text-center space-y-2 mb-8">
+                <p className="text-xs text-slate-400 font-bold uppercase tracking-widest leading-loose">
+                  OneLine: Path Puzzle v1.0.0<br/>
+                  Made with AI Magic
+                </p>
+                <div className="text-sm font-bold text-blue-500 underline uppercase tracking-tight block cursor-pointer">Privacy Policy</div>
+              </div>
+
+              <button 
+                onClick={() => {
+                  vibrate();
+                  setSettingsOpen(false);
+                }}
+                className="w-full py-4 rounded-[30px] bg-slate-100 text-slate-500 font-black text-xl uppercase active:scale-95 transition-all shadow-lg"
+              >
+                Close
+              </button>
+            </motion.div>
           </motion.div>
         )}
       </AnimatePresence>
